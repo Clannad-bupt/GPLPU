@@ -1,0 +1,300 @@
+# probe_spec.tcl — U280 ILA 探针清单 v12（146 组/2922bit）
+# ==== v12 变更（2026-11-04）====
+# §37 C1/C2 一锤定音探针（4 组/133bit，v11b 143 口全保留）：§36.4 定案=stage 首条指令
+# 在 inst_queen 槽中即为全零；host 侧判别路线全关（IQ 窗 write-only 读恒零假象），
+# 唯一窗口=写口探针。判读：g_iq27_wri 抓到 wri_data==0 写入=C1（SGDMA 下载腐蚀）实锤；
+# 首笔写晚于 rdi_start_new（g_iq27_refill 时序）=C2（重填竞速）实锤；
+# g_iq27_fetch 的 r_start_pending 挂起+w_cur_amount_nonzero=0=C2 活捉现场；
+# g_q27_memcnt 对拍 iic→queen 流自节流到写落地速率。
+#   - g_iq27_wri[22:0]：{wri_vld, wri_addr[8:0], wri_data[12:0]}（smi_top 级 dbg_smi_iq27_wri
+#     直拍功能总线；inst_queen 模块内镜像 3666/3670 两连被综合扫掉，见 verdict doc K.0）
+#   - g_iq27_refill[70:0]：{base×4, wr_cnt×4, valid_tmp[3:0], can_send, iqsid_new,
+#     rdi_done, start_new, req_hold, req_served}（inst_queen 新调试口 dbg_iq_refill_o →
+#     smi_iq 级 mark_debug wire；端口驱动锥=边界功能负载，不可扫）
+#   - g_iq27_fetch[26:0]：iic {state, siq_cnt, rdi_addr, rdi_addr_valid,
+#     fetch_pending, start_pending, amount_nonzero}
+#   - g_q27_memcnt[11:0]：queen {r_mem_wr_cnt, r_mem_rd_cnt}（generate 块 g_credit_queen 内）
+# ==== v11b 变更（2026-11-03）====
+# §35 定段探针（43 组/128bit）：缺陷=q27 AR 序列变形（计划[4,16,16,16,16]=1088B、
+# 实测[16,16,16,16]=1024B，首槽 4 拍小 AR 从未作为 AR 存在；程序层已脱罪）。
+# 首选机制 V-a′=queen 输出位0腐蚀：FSM 发射闸(inst_valid)独立脉冲、payload bit0=0
+# → queen 占号(outst=1) + id 重编号跳过(err 闭环) + 八站引擎写闸门齐跳 → 全观测闭环。
+#   - g_smi_q27_issue[17:0]：queen27 逐 AR 发射记录——[17]FSM 闸 vs [16]payload bit0
+#     冒烟枪对，+first/last strb+brst+重编号 id（smi_top 新镜像）。
+#   - g_smc0_ldbaxi_ar[18:0]：引擎27 pop→AR 对拍——pop_evt/entry_vld/o_mread/o_mlen/
+#     id/rd/wr 指针 + 修复⑥两粘滞（pop_invalid/array_full）。
+#   - g_smc0_ldb_pop[13:0]：q26 消费端同款（缺首槽小 AR 的供给变形在此可见）。
+#   - g_q26/q27_err_*：修复③⑤三路粘滞（inorder/underflow/invalid_issue，层级路径
+#     锚点=queen 新命名 generate 块 g_credit_queen）+ 原始 3bit cnt + id 重编号计数
+#     （健康 5AR→cycle=5；V-a′→5 发射 4 递增=4）。
+#   - g_smi_crd_iq_27_26[11:0]：queen 输入信用包（remap 后，对拍链末端组）。
+#   - g_smc0_ldb_residue[16:0]：G.5 降权证伪组（residue_F/recv/send 三元组）。
+#   - 修复⑦槽3 ovf 28 组/28bit：dbg_err_crd_{ldb,ldbaxi,stb,stbaxi}_ovf ×SMC1-7
+#     （SMC0 是链端点无上游合并槽，不列；v9/v11-tree 已有 mark_debug 线直入清单）。
+# ==== v11 变更（2026-11-02）====
+# §31 复盘探针（18 组/302bit，纯观测零功能变更）：v10 修复 lsu 早产 done 后
+# mm_qkvo（唯一捕获定罪 case）2/2 逃脱=阳性对照；其余挂组从未被捕获定罪，
+# 且 prefill 走 STB(24/25)+DS(92) 链 —— v9/v10 只探了 LDB 链，本组补齐：
+#   - aiacc_top_f.v：dbg_crd_stb_chain[53:0]/dbg_crd_stbaxi_chain[62:0]/
+#     dbg_crd_ds_chain[53:0] 拍平镜像（判读同 v9：chain[k] 无脉冲而 chain[k+1]
+#     有 → 断在 SMCk 合并站）。
+#   - SMC1-7 dbg_stb_diag[13:0]（合并链盲区，同 v9 ldb_diag 补法）。
+#   - smi_top.v：dbg_smi_crd_stb/stbaxi/ds[6:0]（链末端对拍）、
+#     dbg_smi_iq_outst_25_24_92[5:0]、dbg_smi_rdi_done_disp_92_25_24[2:0]。
+#   - u_lsu_complete_24/25/92 dbg_lsu_state。
+# ==== v9 变更（2026-11-02）====
+# §27 R1 信用链定位探针（17 组/245bit）：§27 B.3 捕获已定断点在"SMC0 引擎输出 →
+# done_bitmap"之间，本组一次捕获全程二分：
+#   - aiacc_top_f.v 新 mark_debug 拍平镜像：dbg_crd_ldb_chain[53:0]（9×6b）、
+#     dbg_crd_ldbaxi_chain[62:0]（9×7b）。chain[k] 无脉冲而 chain[k+1] 有 →
+#     断在 SMCk 合并站；chain[7] 无 → SMC7 端点未发。
+#   - SMC1-7 dbg_ldb_diag[13:0]（v8 只有 SMC0=u_smc；本组点亮合并链盲区，
+#     FSM 停 DONE 前 = 该 SMC 引擎未完成；到 DONE 而下游链无脉冲 = 合并丢弃）。
+#   - smi_top.v 新镜像：dbg_smi_crd_ldb/ldbaxi[6:0]（链末端到 SMI 边界对拍）、
+#     dbg_smi_iq_outst_26_27[3:0]（dly_queen outstanding）、
+#     dbg_smi_rdi_done_disp_27_26[1:0]。
+#   - u_lsu_complete_26/27 dbg_lsu_state（WAIT_DRAIN 卡住 = outstanding 未归零）。
+#   - u_ctrl_regs 新镜像：dbg_done_bitmap_27_24[3:0]、dbg_glue_busy、
+#     dbg_start_cnt[2:0]（全通而 bitmap 不立 → done_match iqeid/sid 层）。
+#   判读表见 slv1_bada_rtl_verdict_20261101.md 附录 C.3。
+# ==== v8 变更（2026-10-31）====
+# BAD-A 二分探针（26 组/109bit）：ILA 定案"stage-0 LDB LUT 从未落 UR、主口零事务、
+# DONE 空转"，一抓定五候选（dispatcher 未发出 / conv FSM 停摆 / GM 卡死 / BMC 不受理
+# / HBM 无回数）：
+#   - smi_top.v: dbg_smi_cru_ldbaxi_v/stbaxi_v（dispatcher 发出点，cru_*_axi[0]）、
+#     dbg_smi_iq_vld27/25（IQ 槽 valid）、dbg_smi_cfg_rst_ext（复位状态）
+#   - SMC_ALL.sv: LDB AR/R 全通道（arvalid/araddr[39:0]/arready/rvalid/rready/rlast/
+#     rresp[1:0]）、STB W/B 补全（awready/wvalid/wready/wlast/bvalid/bresp[1:0]）、
+#     dbg_ds2ldb_vld、dbg_ldb_diag[13:0]/dbg_stb_diag[13:0]（conv FSM 状态+GM 握手
+#     +sticky err，经 ldb_top/stb_top 新 dbg 口上传）
+#   - aiacc_top_f.v: dbg_top_smc_rst_n、ds1 口（BMC 聚合出口）awvalid/awaddr[15:0]/
+#     wvalid/bvalid
+# ==== v7 变更（2026-10-21）====
+# ==== v7 变更（2026-10-21）====
+# 配合 RtoVR 新增 VOUT0→FP16MUL-S0123 连接（掩码19-22 各加 bit13），观测该通路：
+#   - g_fp16mul_s0 由 32bit 扩为全宽 128bit（+96bit）
+#   - 新增 g_fp16mul_s1/s2/s3 各 128bit（+384bit）
+#   依据 SPEC v1.0.0 表510：DVR_FP16MUL_S0/S1/S2/S3/S4567 均为 128bit，探针按 SPEC 容量给全
+# ==== v6 变更（2026-10-21）====
+# 配合 RtoVR 新增 VOUT0→FP16MUL-S4567 连接（掩码23 bit13），观测该通路：
+#   - g_fp16mul_s4567 由 32bit 扩为全宽 128bit（+96bit，看全 8 车道）
+#   - 新增 g_vout0_d（dbg_vout0_d[127:0]，dr_vout0_d_w 镜像，两树已同步）
+# ==== v5 变更（2026-10-20）====
+# 在 v4（22 组/227bit）基础上新增 12 组/1074bit（全部 RTL dbg_* 镜像线，两树已同步）：
+#   SMC_ALL.sv: dbg_ldb_ur_wdata/shiftdn_s/shiftup_d/uvr_wdata0[127:0]、
+#               dbg_stb_awvalid/awaddr[39:0]/wdata[127:0]
+#   user_register.v: dbg_bank7_dina[127:0]/addra[7:0]/ena、dbg_ur_rdata_1[127:0]
+#   fpadd/fp_adder_rtl.v: dbg_fpadd_d[127:0]
+# v4 头部说明如下：
+#
+# ==== 本版变更（2026-10-17）====
+# 目标：定位 w4f16 上板全零（fp16mul → fp32addtree8to1 数据通路）。
+# 1. 删除上一版（v3 稀疏 RtoVR 版）中已用完的观测组：
+#    - 31× g_rtovr_*（2347 bit，RtoVR 稀疏选路已验证结案；RTL 里 dbg_rtovr_*
+#      mark_debug 线保留不删，日后要复测只需在本文件加回条目）
+#    - fpmul 组 g_dvr_fpmul_s0/s1 + g_cru_fpmul + g_inst_valid_eff + g_v_out
+#      + g_dr_fpmul_d（392 bit，fpmul 延迟对齐已结案）
+#    - g_rtovr_k3/k4/k35 + g_uvr_wdata0（142 bit）
+#    - AXI l_*（15 条）+ s_*（17 条，HBM 通道读写全通道，~660 bit）
+#    - g_ur_rdata0/1（256 bit）、g_ur_re/rbank/raddr/we/wbank/waddr/wbe/bank_ena
+#    - g_lsu24..27_state（4 bit）、g_done24..27/92（5 bit）
+# 2. 新增 w4f16 排错组（全部取 RTL 新加的 mark_debug 镜像线，网名跨构建稳定）：
+#    - fp16mul 数据：dr_fp16mul_d0_w[31:0]（lane0 结果）、dvr_fp16mul_s0_w[31:0]
+#      （S0 操作数）、dvr_fp16mul_s4567_w[31:0]（S4-7 操作数）
+#    - 加法树结果：dr_fp32addtree8to1_d_w[31:0]
+#    - CRU 控制字：cru_fp16mul[7:0]（[0]=vld）、cru_fp16mul_s0123[6:0]、
+#      cru_fp32addtree8to1[7:0]
+#    - UR bank3 写口：w_bank_dina[3] 低 32、w_bank_addra[3]
+# 3. g_rdi_start 从 u_ctrl_regs 管脚改取新 mark_debug 网 dbg_smi_rdi_start
+#    （旧网名 rdi_start0109_out 是综合生成名，跨构建不稳定）。
+#
+# ==== 取点说明 ====
+# 1. SMI 健康/触发组（u_smi_top 作用域）：
+#    - err_ldb / err_ldbaxi / err_stbaxi / ir_err：错误聚合判读（ir_err 拉高而
+#      三个具名 err 均低 → 肇事者是 err_stb 或 err_ds，排除法）。
+#    - smi_iq_done 取 u_ctrl_regs/smi_iq_done_r_reg/Q 管脚的网（寄存器名源自
+#      RTL smi_iq_done_r，跨构建稳定；旧 _reg_0 是综合复制后缀，重综合后会消失）。
+#    - dbg_smi_iq_en/wri_vld/inst_vld/rdi_done_68_70、cru_vin0/vin1/vout0：
+#      smi_top.v 里已有的 mark_debug 线（IQ68-70 + VIN/VOUT CRU 边界）。
+# 2. w4f16 组（u_smc 作用域，SMC_ALL.sv / user_register.v 新加 mark_debug 线）：
+#    - 128 bit 总线只取低 32（lane0），控制位全取。
+# 3. 触发联动（capture_hw_ila.tcl 已同步）：
+#    - load    → dbg_smi_cru_vin0[0]==1（VIN0 vld）
+#    - compute → dbg_cru_fp16mul[0]==1（fp16mul vld）
+#    - store   → dbg_smi_cru_vout0[0]==1（VOUT0 vld）
+#    - start   → dbg_smi_rdi_start==1
+
+set ::SMI_CELL  u_aiacc_top_f/u_smi_top
+set ::CR_CELL   u_aiacc_top_f/u_smi_top/u_ctrl_regs
+set ::SMC0_CELL u_aiacc_top_f/u_smc
+set ::SMC0_UR   $::SMC0_CELL/u_user_register
+set ::TOP_CELL  u_aiacc_top_f
+
+set ::probe_spec [list \
+    [dict create name g_err_ldb      mode nets net $::SMI_CELL/err_ldb                 expect 1] \
+    [dict create name g_err_ldbaxi   mode nets net $::SMI_CELL/err_ldbaxi              expect 1] \
+    [dict create name g_err_stbaxi   mode nets net $::SMI_CELL/err_stbaxi              expect 1] \
+    [dict create name g_ir_err       mode nets net $::SMI_CELL/ir_err                  expect 1] \
+    [dict create name g_rdi_start    mode nets net $::SMI_CELL/*dbg_smi_rdi_start      expect 1] \
+    [dict create name g_smi_iq_done  mode pins cell $::CR_CELL  pin smi_iq_done_r_reg/Q expect 1] \
+    [dict create name g_smi_iq_en_68_70       mode nets net $::SMI_CELL/*dbg_smi_iq_en_68_70\[\*\]       expect 3] \
+    [dict create name g_smi_iq_wri_vld_68_70  mode nets net $::SMI_CELL/*dbg_smi_iq_wri_vld_68_70\[\*\]  expect 3] \
+    [dict create name g_smi_iq_inst_vld_68_70 mode nets net $::SMI_CELL/*dbg_smi_iq_inst_vld_68_70\[\*\] expect 3] \
+    [dict create name g_smi_rdi_done_68_70    mode nets net $::SMI_CELL/*dbg_smi_rdi_done_68_70\[\*\]    expect 3] \
+    [dict create name g_smi_cru_vin0          mode nets net $::SMI_CELL/*dbg_smi_cru_vin0\[\*\]          expect 6] \
+    [dict create name g_smi_cru_vin1          mode nets net $::SMI_CELL/*dbg_smi_cru_vin1\[\*\]          expect 6] \
+    [dict create name g_smi_cru_vout0         mode nets net $::SMI_CELL/*dbg_smi_cru_vout0\[\*\]         expect 6] \
+    \
+    [dict create name g_fp16mul_d0        mode nets net $::SMC0_CELL/dbg_fp16mul_d0\[\*\]        expect 32] \
+    [dict create name g_fp16mul_s0        mode nets net $::SMC0_CELL/dbg_fp16mul_s0\[\*\]        expect 128] \
+    [dict create name g_fp16mul_s1        mode nets net $::SMC0_CELL/dbg_fp16mul_s1\[\*\]        expect 128] \
+    [dict create name g_fp16mul_s2        mode nets net $::SMC0_CELL/dbg_fp16mul_s2\[\*\]        expect 128] \
+    [dict create name g_fp16mul_s3        mode nets net $::SMC0_CELL/dbg_fp16mul_s3\[\*\]        expect 128] \
+    [dict create name g_fp16mul_s4567     mode nets net $::SMC0_CELL/dbg_fp16mul_s4567\[\*\]     expect 128] \
+    [dict create name g_addtree8to1_d     mode nets net $::SMC0_CELL/dbg_addtree8to1_d\[\*\]     expect 32] \
+    [dict create name g_cru_fp16mul       mode nets net $::SMC0_CELL/dbg_cru_fp16mul\[\*\]       expect 8] \
+    [dict create name g_cru_fp16mul_s0123 mode nets net $::SMC0_CELL/dbg_cru_fp16mul_s0123\[\*\] expect 7] \
+    [dict create name g_cru_addtree8to1   mode nets net $::SMC0_CELL/dbg_cru_addtree8to1\[\*\]   expect 8] \
+    [dict create name g_bank3_dina        mode nets net $::SMC0_UR/dbg_bank3_dina\[\*\]          expect 32] \
+    [dict create name g_bank3_addra       mode nets net $::SMC0_UR/dbg_bank3_addra\[\*\]         expect 8] \
+    \
+    [dict create name g_ldb_ur_wdata   mode nets net $::SMC0_CELL/dbg_ldb_ur_wdata\[\*\]        expect 128] \
+    [dict create name g_shiftdn_s      mode nets net $::SMC0_CELL/dbg_shiftdn_s\[\*\]           expect 128] \
+    [dict create name g_shiftup_d      mode nets net $::SMC0_CELL/dbg_shiftup_d\[\*\]           expect 128] \
+    [dict create name g_uvr_wdata0     mode nets net $::SMC0_CELL/dbg_uvr_wdata0\[\*\]          expect 128] \
+    [dict create name g_stb_awvalid    mode nets net $::SMC0_CELL/dbg_stb_awvalid               expect 1] \
+    [dict create name g_stb_awaddr     mode nets net $::SMC0_CELL/dbg_stb_awaddr\[\*\]          expect 40] \
+    [dict create name g_stb_wdata      mode nets net $::SMC0_CELL/dbg_stb_wdata\[\*\]           expect 128] \
+    [dict create name g_ur_rdata1      mode nets net $::SMC0_UR/dbg_ur_rdata_1\[\*\]            expect 128] \
+    [dict create name g_fpadd_d        mode nets net $::SMC0_CELL/u_fpadd/dbg_fpadd_d\[\*\]     expect 128] \
+    [dict create name g_bank7_dina     mode nets net $::SMC0_UR/dbg_bank7_dina\[\*\]            expect 128] \
+    [dict create name g_bank7_addra    mode nets net $::SMC0_UR/dbg_bank7_addra\[\*\]           expect 8] \
+    [dict create name g_bank7_ena      mode nets net $::SMC0_UR/dbg_bank7_ena                   expect 1] \
+    [dict create name g_vout0_d        mode nets net $::SMC0_CELL/dbg_vout0_d\[\*\]             expect 128] \
+    \
+    [dict create name g_smi_cru_ldbaxi_v  mode nets net $::SMI_CELL/*dbg_smi_cru_ldbaxi_v      expect 1] \
+    [dict create name g_smi_cru_stbaxi_v  mode nets net $::SMI_CELL/*dbg_smi_cru_stbaxi_v      expect 1] \
+    [dict create name g_smi_iq_vld27      mode nets net $::SMI_CELL/*dbg_smi_iq_vld27          expect 1] \
+    [dict create name g_smi_iq_vld25      mode nets net $::SMI_CELL/*dbg_smi_iq_vld25          expect 1] \
+    [dict create name g_smi_cfg_rst_ext   mode nets net $::SMI_CELL/*dbg_smi_cfg_rst_ext       expect 1] \
+    \
+    [dict create name g_ldb_arvalid    mode nets net $::SMC0_CELL/dbg_ldb_arvalid              expect 1] \
+    [dict create name g_ldb_araddr     mode nets net $::SMC0_CELL/dbg_ldb_araddr\[\*\]         expect 40] \
+    [dict create name g_ldb_arready    mode nets net $::SMC0_CELL/dbg_ldb_arready              expect 1] \
+    [dict create name g_ldb_rvalid     mode nets net $::SMC0_CELL/dbg_ldb_rvalid               expect 1] \
+    [dict create name g_ldb_rready     mode nets net $::SMC0_CELL/dbg_ldb_rready               expect 1] \
+    [dict create name g_ldb_rlast      mode nets net $::SMC0_CELL/dbg_ldb_rlast                expect 1] \
+    [dict create name g_ldb_rresp      mode nets net $::SMC0_CELL/dbg_ldb_rresp\[\*\]          expect 2] \
+    [dict create name g_stb_awready    mode nets net $::SMC0_CELL/dbg_stb_awready              expect 1] \
+    [dict create name g_stb_wvalid     mode nets net $::SMC0_CELL/dbg_stb_wvalid               expect 1] \
+    [dict create name g_stb_wready     mode nets net $::SMC0_CELL/dbg_stb_wready               expect 1] \
+    [dict create name g_stb_wlast      mode nets net $::SMC0_CELL/dbg_stb_wlast                expect 1] \
+    [dict create name g_stb_bvalid     mode nets net $::SMC0_CELL/dbg_stb_bvalid               expect 1] \
+    [dict create name g_stb_bresp      mode nets net $::SMC0_CELL/dbg_stb_bresp\[\*\]          expect 2] \
+    [dict create name g_ds2ldb_vld     mode nets net $::SMC0_CELL/dbg_ds2ldb_vld               expect 1] \
+    [dict create name g_ldb_diag       mode nets net $::SMC0_CELL/dbg_ldb_diag\[\*\]           expect 14] \
+    [dict create name g_stb_diag       mode nets net $::SMC0_CELL/dbg_stb_diag\[\*\]           expect 14] \
+    \
+    [dict create name g_top_smc_rst_n   mode nets net $::TOP_CELL/dbg_top_smc_rst_n            expect 1] \
+    [dict create name g_top_ds1_awvalid mode nets net $::TOP_CELL/dbg_top_ds1_awvalid          expect 1] \
+    [dict create name g_top_ds1_awaddr  mode nets net $::TOP_CELL/dbg_top_ds1_awaddr\[\*\]     expect 16] \
+    [dict create name g_top_ds1_wvalid  mode nets net $::TOP_CELL/dbg_top_ds1_wvalid           expect 1] \
+    [dict create name g_top_ds1_bvalid  mode nets net $::TOP_CELL/dbg_top_ds1_bvalid           expect 1] \
+    \
+    [dict create name g_crd_ldb_chain    mode nets net $::TOP_CELL/dbg_crd_ldb_chain\[\*\]     expect 54] \
+    [dict create name g_crd_ldbaxi_chain mode nets net $::TOP_CELL/dbg_crd_ldbaxi_chain\[\*\]  expect 63] \
+    \
+    [dict create name g_smc1_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc2_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc3_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc4_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc5_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc6_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    [dict create name g_smc7_ldb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/dbg_ldb_diag\[\*\] expect 14] \
+    \
+    [dict create name g_smi_crd_ldb            mode nets net $::SMI_CELL/*dbg_smi_crd_ldb\[\*\]            expect 7] \
+    [dict create name g_smi_crd_ldbaxi         mode nets net $::SMI_CELL/*dbg_smi_crd_ldbaxi\[\*\]         expect 7] \
+    [dict create name g_smi_iq_outst_26_27     mode nets net $::SMI_CELL/*dbg_smi_iq_outst_26_27\[\*\]     expect 4] \
+    [dict create name g_smi_rdi_done_disp_27_26 mode nets net $::SMI_CELL/*dbg_smi_rdi_done_disp_27_26\[\*\] expect 2] \
+    [dict create name g_lsu_state_26  mode nets net $::SMI_CELL/u_lsu_complete_26/dbg_lsu_state  expect 1] \
+    [dict create name g_lsu_state_27  mode nets net $::SMI_CELL/u_lsu_complete_27/dbg_lsu_state  expect 1] \
+    [dict create name g_done_bitmap_27_24 mode nets net $::CR_CELL/dbg_done_bitmap_27_24\[\*\]   expect 4] \
+    [dict create name g_glue_busy       mode nets net $::CR_CELL/dbg_glue_busy                   expect 1] \
+    [dict create name g_start_cnt       mode nets net $::CR_CELL/dbg_start_cnt\[\*\]             expect 3] \
+    \
+    [dict create name g_crd_stb_chain    mode nets net $::TOP_CELL/dbg_crd_stb_chain\[\*\]       expect 54] \
+    [dict create name g_crd_stbaxi_chain mode nets net $::TOP_CELL/dbg_crd_stbaxi_chain\[\*\]    expect 63] \
+    [dict create name g_crd_ds_chain     mode nets net $::TOP_CELL/dbg_crd_ds_chain\[\*\]        expect 54] \
+    \
+    [dict create name g_smc1_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc2_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc3_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc4_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc5_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc6_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    [dict create name g_smc7_stb_diag mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/dbg_stb_diag\[\*\] expect 14] \
+    \
+    [dict create name g_smi_crd_stb            mode nets net $::SMI_CELL/*dbg_smi_crd_stb\[\*\]            expect 7] \
+    [dict create name g_smi_crd_stbaxi         mode nets net $::SMI_CELL/*dbg_smi_crd_stbaxi\[\*\]         expect 7] \
+    [dict create name g_smi_crd_ds             mode nets net $::SMI_CELL/*dbg_smi_crd_ds\[\*\]             expect 7] \
+    [dict create name g_smi_iq_outst_25_24_92  mode nets net $::SMI_CELL/*dbg_smi_iq_outst_25_24_92\[\*\]  expect 6] \
+    [dict create name g_smi_rdi_done_disp_92_25_24 mode nets net $::SMI_CELL/*dbg_smi_rdi_done_disp_92_25_24\[\*\] expect 3] \
+    [dict create name g_lsu_state_24  mode nets net $::SMI_CELL/u_lsu_complete_24/dbg_lsu_state  expect 1] \
+    [dict create name g_lsu_state_25  mode nets net $::SMI_CELL/u_lsu_complete_25/dbg_lsu_state  expect 1] \
+    [dict create name g_lsu_state_92  mode nets net $::SMI_CELL/u_lsu_complete_92/dbg_lsu_state  expect 1] \
+    \
+    [dict create name g_smi_q27_issue    mode nets net $::SMI_CELL/*dbg_smi_q27_issue\[\*\]      expect 18] \
+    [dict create name g_smi_crd_iq_27_26 mode nets net $::SMI_CELL/*dbg_smi_crd_iq_27_26\[\*\]   expect 12] \
+    \
+    [dict create name g_q27_err_inorder      mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.r_err_inorder          expect 1] \
+    [dict create name g_q27_err_underflow    mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.r_err_underflow        expect 1] \
+    [dict create name g_q27_err_invalid      mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.r_err_invalid_issue    expect 1] \
+    [dict create name g_q27_raw_cnt          mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.r_executing_inst_cnt\[\*\] expect 3] \
+    [dict create name g_q27_id_cycle         mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.r_inst_cnt_cycle\[\*\] expect 4] \
+    [dict create name g_q26_err_inorder      mode nets net $::SMI_CELL/u_iq_26/u_smi_iq_dly_queen/g_credit_queen.r_err_inorder          expect 1] \
+    [dict create name g_q26_err_underflow    mode nets net $::SMI_CELL/u_iq_26/u_smi_iq_dly_queen/g_credit_queen.r_err_underflow        expect 1] \
+    [dict create name g_q26_err_invalid      mode nets net $::SMI_CELL/u_iq_26/u_smi_iq_dly_queen/g_credit_queen.r_err_invalid_issue    expect 1] \
+    [dict create name g_q26_raw_cnt          mode nets net $::SMI_CELL/u_iq_26/u_smi_iq_dly_queen/g_credit_queen.r_executing_inst_cnt\[\*\] expect 3] \
+    [dict create name g_q26_id_cycle         mode nets net $::SMI_CELL/u_iq_26/u_smi_iq_dly_queen/g_credit_queen.r_inst_cnt_cycle\[\*\] expect 4] \
+    \
+    [dict create name g_smc0_ldbaxi_ar   mode nets net $::SMC0_CELL/u_ldb/u_ldb_ur_axi_conv/dbg_ldbaxi_ar\[\*\]   expect 19] \
+    [dict create name g_smc0_ldb_pop     mode nets net $::SMC0_CELL/u_ldb/u_ldb_ur_axi_conv/dbg_ldb_pop\[\*\]     expect 14] \
+    [dict create name g_smc0_ldb_residue mode nets net $::SMC0_CELL/u_ldb/u_ldb_ur_axi_conv/dbg_ldb_residue\[\*\] expect 17] \
+    \
+    [dict create name g_smc1_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc1_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc1_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc1_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[1\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc2_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc2_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc2_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc2_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[2\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc3_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc3_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc3_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc3_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[3\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc4_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc4_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc4_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc4_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[4\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc5_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc5_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc5_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc5_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[5\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc6_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc6_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc6_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc6_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[6\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    [dict create name g_smc7_ovf_ldb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldb_ovf    expect 1] \
+    [dict create name g_smc7_ovf_ldbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/u_ldb/u_ldb_ur_axi_conv/dbg_err_crd_ldbaxi_ovf expect 1] \
+    [dict create name g_smc7_ovf_stb    mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stb_ovf    expect 1] \
+    [dict create name g_smc7_ovf_stbaxi mode nets net $::TOP_CELL/gen_smc_extra.smc_more\[7\].u_smc_more/u_stb/u_stb_ur_axi_conv/dbg_err_crd_stbaxi_ovf expect 1] \
+    \
+    [dict create name g_iq27_wri    mode nets net $::SMI_CELL/*dbg_smi_iq27_wri\[\*\]    expect 23] \
+    [dict create name g_iq27_refill mode nets net $::SMI_CELL/u_iq_27/*dbg_iq_refill\[\*\] expect 71] \
+    [dict create name g_iq27_fetch  mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_iic/g_dbg_v12.dbg_iic_fetch\[\*\]        expect 27] \
+    [dict create name g_q27_memcnt  mode nets net $::SMI_CELL/u_iq_27/u_smi_iq_dly_queen/g_credit_queen.dbg_queen_mem_cnt\[\*\] expect 12] \
+]
+
+# 总计 146 组、2922 bit（v9 81 组/2359bit + v11 §31 复盘 18 组/302bit
+# + v11b §35 定段 43 组/128bit + v12 §37 判别 4 组/133bit），仍低于 u_ila_0 的 4096 bit 上限。

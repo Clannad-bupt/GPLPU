@@ -1,0 +1,301 @@
+set work_root /home/bupt/U280_build/aiacc_u280_work
+set project_file $work_root/build/synth_8smc/aiacc_u280.xpr
+set report_dir $work_root/reports/impl_8smc
+set artifact_dir $work_root/artifacts
+set expected_part xcu280-fsvh2892-2L-e
+set expected_num_smc 8
+set expected_frequency_mhz 100
+set expected_ieee_754 1
+set expected_hbm_enabled_ports 8
+set expected_fp_latency_map [dict create \
+    floating_point_Add_FP16_L3_FPADD 2 \
+    floating_point_Add_FP32_L3_FPADD 2 \
+    floating_point_Add_FP32_L1_FP5TO1 1 \
+    floating_point_Mul_FP16_L4_FPMUL 2 \
+    floating_point_Mul_FP32_L4_FPMUL 2 \
+    floating_point_Mul_FP32_L3_FP16MUL 2 \
+]
+
+set jobs 8
+if {[info exists ::env(VIVADO_JOBS)]} {
+    set jobs $::env(VIVADO_JOBS)
+}
+if {![string is integer -strict $jobs] || $jobs < 1} {
+    error "VIVADO_JOBS must be a positive integer, got '$jobs'"
+}
+
+proc require_single_object {objects description} {
+    if {[llength $objects] != 1} {
+        error "Expected exactly one $description, got [llength $objects]"
+    }
+    return [lindex $objects 0]
+}
+
+proc require_completed_run {run_object expected_stage} {
+    set run_name [get_property NAME $run_object]
+    set progress [get_property PROGRESS $run_object]
+    set status [get_property STATUS $run_object]
+    if {$progress ne "100%"} {
+        error "Run $run_name is incomplete: progress=$progress status='$status'"
+    }
+    if {![string match "${expected_stage} Complete!*" $status]} {
+        error "Run $run_name did not complete $expected_stage: status='$status'"
+    }
+    set upper_status [string toupper $status]
+    if {[string first "ERROR" $upper_status] >= 0 ||
+        [string first "CANCEL" $upper_status] >= 0 ||
+        [string first "FAIL" $upper_status] >= 0} {
+        error "Run $run_name has a failure status: '$status'"
+    }
+}
+
+proc run_needs_refresh {run_object} {
+    if {[lsearch -exact [list_property $run_object] NEEDS_REFRESH] < 0} {
+        return 0
+    }
+    set value [get_property NEEDS_REFRESH $run_object]
+    return [expr {$value eq "1" || [string equal -nocase $value "true"]}]
+}
+
+proc timing_metric {metric run_object} {
+    set property_name STATS.$metric
+    foreach object [list $run_object [current_design]] {
+        if {[lsearch -exact [list_property $object] $property_name] < 0} {
+            continue
+        }
+        set value [get_property $property_name $object]
+        if {[string is double -strict $value]} {
+            return [expr {double($value)}]
+        }
+    }
+    error "Timing metric $property_name is missing or non-numeric"
+}
+
+proc fatal_drc_violations {} {
+    set fatal {}
+    foreach violation [get_drc_violations -quiet] {
+        set severity [string toupper [get_property SEVERITY $violation]]
+        if {$severity eq "ERROR" || $severity eq "CRITICAL WARNING"} {
+            lappend fatal [format "%s(%s)" $violation $severity]
+        }
+    }
+    return $fatal
+}
+
+proc assert_project_configuration {sources} {
+    global work_root expected_ieee_754 expected_hbm_enabled_ports
+    global expected_fp_latency_map
+
+    set hbm_ip [require_single_object [get_ips -quiet hbm_0] "hbm_0 IP"]
+    set ref_clk_bufg [get_property CONFIG.USER_DIS_REF_CLK_BUFG $hbm_ip]
+    if {![string equal -nocase $ref_clk_bufg "true"]} {
+        error "hbm_0 must have CONFIG.USER_DIS_REF_CLK_BUFG=true, got '$ref_clk_bufg'"
+    }
+    for {set hbm_port 0} {$hbm_port < 32} {incr hbm_port} {
+        set port_property [format "CONFIG.USER_SAXI_%02d" $hbm_port]
+        set port_value [get_property $port_property $hbm_ip]
+        set port_expected [expr {$hbm_port < $expected_hbm_enabled_ports ? "true" : "false"}]
+        if {![string equal -nocase $port_value $port_expected]} {
+            error "hbm_0 port profile mismatch: $port_property=$port_value expected=$port_expected"
+        }
+    }
+    puts "CODEX_IMPL_HBM_PROFILE_OK ports=$expected_hbm_enabled_ports ref_clk_bufg=external"
+
+    set top_source_path [file normalize [file join $work_root fpga top.v]]
+    set top_source_in_project 0
+    foreach source_file [get_files -quiet -of_objects $sources] {
+        if {[file normalize [get_property NAME $source_file]] eq $top_source_path} {
+            set top_source_in_project 1
+            break
+        }
+    }
+    if {!$top_source_in_project} {
+        error "Expected top-level RTL source is not in sources_1: $top_source_path"
+    }
+    if {![file exists $top_source_path] || [file size $top_source_path] <= 0} {
+        error "Missing or empty top-level RTL source: $top_source_path"
+    }
+    set top_source_handle [open $top_source_path r]
+    set top_source_text [read $top_source_handle]
+    close $top_source_handle
+    set ieee_literal [format "%d'b%d" 1 $expected_ieee_754]
+    if {![regexp {[.]IEEE_754[[:space:]]*[(][[:space:]]*1'b1[[:space:]]*[)]} $top_source_text]} {
+        error "Top-level RTL does not provide source evidence for .IEEE_754(1'b1): $top_source_path"
+    }
+    puts "CODEX_IMPL_IEEE754_SOURCE_OK value=$expected_ieee_754 literal=$ieee_literal source=$top_source_path"
+
+    dict for {ip_name expected_latency} $expected_fp_latency_map {
+        set fp_ip [require_single_object [get_ips -quiet $ip_name] "$ip_name IP"]
+        set actual_latency [get_property CONFIG.C_Latency $fp_ip]
+        if {$actual_latency ne "$expected_latency"} {
+            error "$ip_name latency mismatch: expected $expected_latency, got '$actual_latency'"
+        }
+    }
+    puts "CODEX_IMPL_FP_LATENCY_OK profile=2/2/1/2/2/2"
+}
+
+proc implementation_main {} {
+    global work_root project_file report_dir artifact_dir
+    global expected_part expected_num_smc expected_frequency_mhz jobs
+    global expected_ieee_754 expected_hbm_enabled_ports expected_fp_latency_map
+
+    set artifact_bit [file join $artifact_dir \
+        aiacc_u280_8smc_100mhz.bit]
+    set routed_dcp [file join $report_dir top_routed.dcp]
+    set summary_file [file join $report_dir implementation_summary.txt]
+    set cdc_report [file join $report_dir cdc_routed.rpt]
+    set bus_skew_report [file join $report_dir bus_skew_routed.rpt]
+
+    puts "CODEX_IMPL_BEGIN NUM_SMC=$expected_num_smc FREQ_MHZ=$expected_frequency_mhz"
+
+    if {![file exists $project_file] || [file size $project_file] <= 0} {
+        error "Missing or empty synthesized project: $project_file"
+    }
+
+    file delete -force $report_dir
+    file mkdir $report_dir
+    file mkdir $artifact_dir
+    file delete -force $artifact_bit
+
+    set_param board.repoPaths /home/bupt/ask
+    set_param general.maxThreads $jobs
+    open_project $project_file
+
+    if {[get_property PART [current_project]] ne $expected_part} {
+        error "Project part mismatch: expected $expected_part, got [get_property PART [current_project]]"
+    }
+
+    set sources [require_single_object [get_filesets -quiet sources_1] "sources_1 fileset"]
+    set generic_value [get_property GENERIC $sources]
+    if {![regexp {(^|[[:space:]])NUM_SMC=8($|[[:space:]])} $generic_value]} {
+        error "Project is not configured for NUM_SMC=8: GENERIC='$generic_value'"
+    }
+    assert_project_configuration $sources
+
+    set synth_run [require_single_object [get_runs -quiet synth_1] "synth_1 run"]
+    require_completed_run $synth_run synth_design
+    if {[run_needs_refresh $synth_run]} {
+        error "synth_1 is marked NEEDS_REFRESH; rerun NUM_SMC=8 synthesis first"
+    }
+
+    set impl_run [require_single_object [get_runs -quiet impl_1] "impl_1 run"]
+    set old_impl_status [get_property STATUS $impl_run]
+    if {![string match "*Not started*" $old_impl_status]} {
+        reset_run $impl_run
+    }
+    set_property strategy Performance_ExplorePostRoutePhysOpt $impl_run
+    puts "CODEX_IMPL_STRATEGY strategy=[get_property STRATEGY $impl_run]"
+
+    launch_runs $impl_run -to_step write_bitstream -jobs $jobs
+    wait_on_run $impl_run
+    require_completed_run $impl_run write_bitstream
+
+    open_run $impl_run
+    set aiacc_clock [get_clocks -quiet clk_out1_design_1_clk_wiz_1_0]
+    if {[llength $aiacc_clock] != 1} {
+        error "Expected exactly one AIACC 100 MHz clock, got [llength $aiacc_clock]"
+    }
+    set aiacc_period [get_property PERIOD [lindex $aiacc_clock 0]]
+    if {[expr {abs(double($aiacc_period) - 10.0)}] > 0.001} {
+        error "AIACC clock period mismatch: expected 10.000 ns, got $aiacc_period ns"
+    }
+    puts "CODEX_IMPL_CLOCK_OK name=[get_property NAME [lindex $aiacc_clock 0]] period=$aiacc_period"
+
+    report_timing_summary -delay_type min_max -max_paths 100 \
+        -report_unconstrained -check_timing_verbose \
+        -file [file join $report_dir timing_summary_routed.rpt]
+    report_utilization -hierarchical \
+        -file [file join $report_dir utilization_hierarchical_routed.rpt]
+    report_drc -file [file join $report_dir drc_routed.rpt]
+    report_design_analysis -congestion \
+        -file [file join $report_dir congestion_routed.rpt]
+    report_power -file [file join $report_dir power_routed.rpt]
+    report_clock_interaction \
+        -file [file join $report_dir clock_interaction_routed.rpt]
+    report_clock_utilization \
+        -file [file join $report_dir clock_utilization_routed.rpt]
+    report_cdc -details -file $cdc_report
+    report_bus_skew -file $bus_skew_report
+    report_methodology \
+        -file [file join $report_dir methodology_routed.rpt]
+    report_route_status -file [file join $report_dir route_status.rpt]
+    write_checkpoint -force $routed_dcp
+
+    set wns [timing_metric WNS $impl_run]
+    set tns [timing_metric TNS $impl_run]
+    set whs [timing_metric WHS $impl_run]
+    set ths [timing_metric THS $impl_run]
+    foreach {name value} [list WNS $wns TNS $tns WHS $whs THS $ths] {
+        if {$value < 0.0} {
+            error "Timing closure failed: $name=$value (all WNS/TNS/WHS/THS must be non-negative)"
+        }
+    }
+
+    set fatal_drc [fatal_drc_violations]
+    if {[llength $fatal_drc] > 0} {
+        error "Fatal DRC violations remain: [join $fatal_drc {, }]"
+    }
+
+    set impl_directory [get_property DIRECTORY $impl_run]
+    set top_name [get_property TOP $sources]
+    set run_bit [file join $impl_directory ${top_name}.bit]
+    if {![file exists $run_bit] || [file size $run_bit] <= 0} {
+        set bit_candidates [glob -nocomplain -directory $impl_directory *.bit]
+        if {[llength $bit_candidates] != 1} {
+            error "Expected one non-empty implementation bitstream in $impl_directory, got [llength $bit_candidates]"
+        }
+        set run_bit [lindex $bit_candidates 0]
+    }
+    if {[file size $run_bit] <= 0} {
+        error "Implementation bitstream is empty: $run_bit"
+    }
+
+    file copy -force $run_bit $artifact_bit
+    if {![file exists $artifact_bit] || [file size $artifact_bit] <= 0} {
+        error "Artifact bitstream copy is missing or empty: $artifact_bit"
+    }
+    if {![file exists $routed_dcp] || [file size $routed_dcp] <= 0} {
+        error "Routed checkpoint is missing or empty: $routed_dcp"
+    }
+
+    set bit_bytes [file size $artifact_bit]
+    set summary [open $summary_file w]
+    puts $summary "NUM_SMC=$expected_num_smc"
+    puts $summary "FREQUENCY_MHZ=$expected_frequency_mhz"
+    puts $summary "IEEE_754=$expected_ieee_754"
+    puts $summary "IEEE_754_SOURCE=[file normalize [file join $work_root fpga top.v]]"
+    puts $summary "HBM_ENABLED_PORTS=$expected_hbm_enabled_ports"
+    puts $summary "HBM_PORT_BYTES=268435456"
+    puts $summary "HBM_TOTAL_BYTES=2147483648"
+    puts $summary "HBM_USER_DIS_REF_CLK_BUFG=true"
+    puts $summary "FP_LATENCY_PROFILE=2/2/1/2/2/2"
+    dict for {ip_name latency} $expected_fp_latency_map {
+        puts $summary "FP_LATENCY_${ip_name}=$latency"
+    }
+    puts $summary "RUN_STATUS=[get_property STATUS $impl_run]"
+    puts $summary "WNS=$wns"
+    puts $summary "TNS=$tns"
+    puts $summary "WHS=$whs"
+    puts $summary "THS=$ths"
+    puts $summary "FATAL_DRC_COUNT=0"
+    puts $summary "ROUTED_CDC_REPORT=$cdc_report"
+    puts $summary "ROUTED_BUS_SKEW_REPORT=$bus_skew_report"
+    puts $summary "BITSTREAM=$artifact_bit"
+    puts $summary "BITSTREAM_BYTES=$bit_bytes"
+    puts $summary "ROUTED_DCP=$routed_dcp"
+    close $summary
+
+    puts "CODEX_IMPL_OK NUM_SMC=$expected_num_smc FREQ_MHZ=$expected_frequency_mhz WNS=$wns TNS=$tns WHS=$whs THS=$ths DRC_FATAL=0 BIT_BYTES=$bit_bytes BIT=$artifact_bit"
+    close_project
+}
+
+if {[catch {implementation_main} result options]} {
+    puts stderr "CODEX_IMPL_FAILED NUM_SMC=8 ERROR=$result"
+    if {[dict exists $options -errorinfo]} {
+        puts stderr [dict get $options -errorinfo]
+    }
+    catch {close_project}
+    exit 1
+}
+
+exit 0

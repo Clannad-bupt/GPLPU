@@ -1,0 +1,31 @@
+== T0 权威门预测（VCS 须逐行命中）==
+-- loop3_full (28 beats) --
+  [v16] PASS: 2 lanes, 8 期望 commits, 0 处不符
+  [v15(pred)] PASS: 2 lanes, 8 期望 commits, 0 处不符
+  [cur(pred)] lane 27 commit#0: 数据不符 got=3feea5df37c3c8e03d221756b6e135f077a0000 exp=3feea5df37c3c8e03d221756b6e135f077a4f59
+  [cur(pred)] FAIL: 2 lanes, 8 期望 commits, 1 处不符
+-- loop23_full (31 beats) --
+  [v16] PASS: 2 lanes, 8 期望 commits, 0 处不符
+  [v15(pred)] lane 27: 笔数 3 != 期望 4
+  [v15(pred)] FAIL: 2 lanes, 8 期望 commits, 1 处不符
+  [cur(pred)] lane 27: 笔数 5 != 期望 4
+  [cur(pred)] FAIL: 2 lanes, 8 期望 commits, 1 处不符
+-- loop3_raw (12 beats) --
+  [v16] PASS: 2 lanes, 3 期望 commits, 0 处不符
+  [v15(pred)] PASS: 2 lanes, 3 期望 commits, 0 处不符
+  [cur(pred)] lane 27 commit#0: 数据不符 got=3feea5df37c3c8e03d221756b6e135f077a0000 exp=3feea5df37c3c8e03d221756b6e135f077a4f59
+  [cur(pred)] FAIL: 2 lanes, 3 期望 commits, 1 处不符
+-- loop23_raw (20 beats) --
+  [v16] PASS: 2 lanes, 4 期望 commits, 0 处不符
+  [v15(pred)] lane 27: 笔数 2 != 期望 3
+  [v15(pred)] FAIL: 2 lanes, 4 期望 commits, 1 处不符
+  [cur(pred)] lane 27: 笔数 4 != 期望 3
+  [cur(pred)] FAIL: 2 lanes, 4 期望 commits, 1 处不符
+== v16 模型四流总判: ALL PASS ==
+== 板捕 wdata[31:0] 备查（csv 实采，payload 为合成不回灌）==
+  loop23 0x1100/000f: wdata32=0x00000040
+  loop3 0x10f0/000f: wdata32=0x06010200
+  loop3 0x10f2/fffc: wdata32=0x1e010000
+  loop3 0x10f4/fff0: wdata32=0x00000000
+  loop3 0x1100/003f: wdata32=0x00000040
+_csv_md5.expect written: 12 entries

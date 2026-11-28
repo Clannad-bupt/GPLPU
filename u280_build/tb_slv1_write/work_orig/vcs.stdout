@@ -1,0 +1,69 @@
+Doing common elaboration 
+                         Chronologic VCS (TM)
+       Version W-2024.09-SP1_Full64 -- Fri Oct 30 17:21:18 2026
+
+                    Copyright (c) 1991 - 2024 Synopsys, Inc.
+   This software and the associated documentation are proprietary to Synopsys,
+ Inc. This software may only be used in accordance with the terms and conditions
+ of a written license agreement with Synopsys, Inc. All other use, reproduction,
+   or distribution of this software is strictly prohibited.  Licensed Products
+     communicate with Synopsys servers for the purpose of providing software
+    updates, detecting software piracy and verifying that customers are using
+    Licensed Products in conformity with the applicable License Key for such
+  Licensed Products. Synopsys will use information gathered in connection with
+    this process to deliver software updates and pursue software pirates and
+                                   infringers.
+
+ Inclusivity & Diversity - Visit SolvNetPlus to read the "Synopsys Statement on
+            Inclusivity and Diversity" (Refer to article 000036315 at
+                        https://solvnetplus.synopsys.com)
+
+Top Level Modules:
+       tb_smi_axi_wrapper
+TimeScale is 1 ns / 1 ps
+
+Warning-[PCWM-W] Port connection width mismatch
+/home/weizhi.zhou/u280_build_20261017/tb_slv1_write/smi_axi_wrapper_orig.v, 149
+"DW_axi_gs u_dw_axi_gs( .aclk (clk),  .aresetn (rst_n),  .gclken (1'b1),  .awid (awid),  .awaddr (awaddr),  .awlen (awlen),  .awsize (awsize),  .awburst (awburst),  .awlock (awlock),  .awcache (awcache),  .awprot (awprot),  .awvalid (awvalid),  .awready (awready),  .wdata (wdata),  .wstrb (wstrb),  .wlast (wlast),  .wvalid (wvalid),  .wready (wready),  .bid (bid),  .bresp (bresp),  .bvalid (bvalid),  .bready (bready),  .arid (arid),  .araddr (araddr),  .arlen (arlen[3:0]),  .arsize (arsize),  .arburst (arburst),  .arlock (arlock),  .arcache (arcache),  .arprot (arprot),  .arvalid (arvalid),  .arready (arready),  .rid (rid),  .rdata (rdata),  .rresp (rresp),  .rlast (rlast),  .rvalid (rvalid),  .rready (rready),  .maddr (maddr),  .mread (mread),  .mwrite  ... "
+  The following 8-bit expression is connected to 4-bit port "awlen" of module 
+  "DW_axi_gs", instance "u_dw_axi_gs".
+  Expression: awlen
+  Instantiated module defined at: 
+  "/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs.v",
+  123
+  Use +lint=PCWM for more details.
+
+
+Warning-[PCWM-W] Port connection width mismatch
+/home/weizhi.zhou/u280_build_20261017/tb_slv1_write/smi_axi_wrapper_orig.v, 149
+"DW_axi_gs u_dw_axi_gs( .aclk (clk),  .aresetn (rst_n),  .gclken (1'b1),  .awid (awid),  .awaddr (awaddr),  .awlen (awlen),  .awsize (awsize),  .awburst (awburst),  .awlock (awlock),  .awcache (awcache),  .awprot (awprot),  .awvalid (awvalid),  .awready (awready),  .wdata (wdata),  .wstrb (wstrb),  .wlast (wlast),  .wvalid (wvalid),  .wready (wready),  .bid (bid),  .bresp (bresp),  .bvalid (bvalid),  .bready (bready),  .arid (arid),  .araddr (araddr),  .arlen (arlen[3:0]),  .arsize (arsize),  .arburst (arburst),  .arlock (arlock),  .arcache (arcache),  .arprot (arprot),  .arvalid (arvalid),  .arready (arready),  .rid (rid),  .rdata (rdata),  .rresp (rresp),  .rlast (rlast),  .rvalid (rvalid),  .rready (rready),  .maddr (maddr),  .mread (mread),  .mwrite  ... "
+  The following 2-bit expression is connected to 1-bit port "awlock" of module
+  "DW_axi_gs", instance "u_dw_axi_gs".
+  Expression: awlock
+  Instantiated module defined at: 
+  "/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs.v",
+  123
+  Use +lint=PCWM for more details.
+
+
+Warning-[PCWM-W] Port connection width mismatch
+/home/weizhi.zhou/u280_build_20261017/tb_slv1_write/smi_axi_wrapper_orig.v, 149
+"DW_axi_gs u_dw_axi_gs( .aclk (clk),  .aresetn (rst_n),  .gclken (1'b1),  .awid (awid),  .awaddr (awaddr),  .awlen (awlen),  .awsize (awsize),  .awburst (awburst),  .awlock (awlock),  .awcache (awcache),  .awprot (awprot),  .awvalid (awvalid),  .awready (awready),  .wdata (wdata),  .wstrb (wstrb),  .wlast (wlast),  .wvalid (wvalid),  .wready (wready),  .bid (bid),  .bresp (bresp),  .bvalid (bvalid),  .bready (bready),  .arid (arid),  .araddr (araddr),  .arlen (arlen[3:0]),  .arsize (arsize),  .arburst (arburst),  .arlock (arlock),  .arcache (arcache),  .arprot (arprot),  .arvalid (arvalid),  .arready (arready),  .rid (rid),  .rdata (rdata),  .rresp (rresp),  .rlast (rlast),  .rvalid (rvalid),  .rready (rready),  .maddr (maddr),  .mread (mread),  .mwrite  ... "
+  The following 2-bit expression is connected to 1-bit port "arlock" of module
+  "DW_axi_gs", instance "u_dw_axi_gs".
+  Expression: arlock
+  Instantiated module defined at: 
+  "/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs.v",
+  123
+  Use +lint=PCWM for more details.
+
+Starting vcs inline pass...
+2 modules and 0 UDP read.
+recompiling module tb_smi_axi_wrapper
+recompiling module DW_axi_gs_bcm06
+Both modules done.
+rm -f _cuarc*.so _csrc*.so pre_vcsobj_*.so share_vcsobj_*.so
+if [ -x ../simv ]; then chmod a-x ../simv; fi
+g++  -o ../simv      -rdynamic -Wl,-rpath='$ORIGIN'/simv.daidir -Wl,-rpath=./simv.daidir -Wl,-rpath=/ic/EDAtools/synopsys/vcs/W-2024.09-SP1/linux64/lib -L/ic/EDAtools/synopsys/vcs/W-2024.09-SP1/linux64/lib -Wl,-rpath-link=./   objs/amcQw_d.o   _3436995_archive_1.so   SIM_l.o       rmapats_mop.o rmapats.o rmar.o rmar_nd.o  rmar_llvm_0_1.o rmar_llvm_0_0.o            -lnuma -lerrorinf -lsnpsmalloc -lvfs    -lvcsnew -lsimprofile -lvirsim -luclinative /ic/EDAtools/synopsys/vcs/W-2024.09-SP1/linux64/lib/vcs_tls.o   -Wl,-whole-archive  -lvcsucli    -Wl,-no-whole-archive          /ic/EDAtools/synopsys/vcs/W-2024.09-SP1/linux64/lib/vcs_save_restore_new.o -ldl  -lc -lm -lpthread -ldl 
+../simv up to date
+CPU time: .490 seconds to compile + .325 seconds to elab + .099 seconds to link

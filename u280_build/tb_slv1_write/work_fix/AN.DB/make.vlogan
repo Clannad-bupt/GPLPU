@@ -1,0 +1,62 @@
+
+VLOGAN	= vlogan
+VLOGAN_OPT	= -l vlogan.log -full64 -sverilog -timescale=1ns/1ps +incdir+. -full64
+
+all :		_VCSgd_L4sf7_1.db \
+	_VCSgd_JMARed_1.db \
+	_VCSgd_kIbEce_1.db \
+	_VCSgd_lJ0spc_1.db \
+	_VCSgd_ZoznUb_1.db \
+	_VCSgd_wUSNQe_1.db \
+	_VCSgd_0Cqwn_1.db \
+	_VCSgd_vMMGL_1.db \
+	_VCSgd_8cfwoc_1.db \
+	_VCSgd_oFsJpb_1.db \
+	_VCSgd_nbYi1b_1.db \
+
+
+
+_VCSgd_L4sf7_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm06.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm06.v
+
+
+_VCSgd_JMARed_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm57.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm57.v
+
+
+_VCSgd_kIbEce_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm65.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_bcm65.v
+
+
+_VCSgd_lJ0spc_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_fifo.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_fifo.v
+
+
+_VCSgd_ZoznUb_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_exclusive.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_exclusive.v
+
+
+_VCSgd_wUSNQe_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_req.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_req.v
+
+
+_VCSgd_0Cqwn_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_resp.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_resp.v
+
+
+_VCSgd_vMMGL_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_sm.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs_sm.v
+
+
+_VCSgd_8cfwoc_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/DW_axi_gs/DW_axi_gs.v
+
+
+_VCSgd_oFsJpb_1.db :	/home/weizhi.zhou/u280_build_20261017/u280_debug/src/SMI/smi_axi_wrapper.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/u280_debug/src/SMI/smi_axi_wrapper.v
+
+
+_VCSgd_nbYi1b_1.db :	/home/weizhi.zhou/u280_build_20261017/tb_slv1_write/tb_smi_axi_wrapper.v 
+		${VLOGAN}  ${VLOGAN_OPT} /home/weizhi.zhou/u280_build_20261017/tb_slv1_write/tb_smi_axi_wrapper.v
+
+

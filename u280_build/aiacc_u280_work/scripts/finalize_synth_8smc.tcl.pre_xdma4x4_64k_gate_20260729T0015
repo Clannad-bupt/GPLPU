@@ -1,0 +1,70 @@
+set work_root /home/bupt/U280_build/aiacc_u280_work
+set project_file $work_root/build/synth_8smc/aiacc_u280.xpr
+set report_dir $work_root/reports/synth_8smc
+set expected_part xcu280-fsvh2892-2L-e
+
+proc finalize_synth_8smc {} {
+    global project_file report_dir expected_part
+
+    if {![file exists $project_file] || [file size $project_file] <= 0} {
+        error "Missing or empty synthesized project: $project_file"
+    }
+
+    file mkdir $report_dir
+    open_project $project_file
+
+    if {[get_property PART [current_project]] ne $expected_part} {
+        error "Project part mismatch: expected $expected_part, got [get_property PART [current_project]]"
+    }
+
+    set sources [get_filesets -quiet sources_1]
+    if {[llength $sources] != 1} {
+        error "Expected exactly one sources_1 fileset, got [llength $sources]"
+    }
+    set generic_value [get_property GENERIC [lindex $sources 0]]
+    if {![regexp {(^|[[:space:]])NUM_SMC=8($|[[:space:]])} $generic_value]} {
+        error "Project is not configured for NUM_SMC=8: GENERIC='$generic_value'"
+    }
+
+    set synth_run [get_runs -quiet synth_1]
+    if {[llength $synth_run] != 1} {
+        error "Expected exactly one synth_1 run, got [llength $synth_run]"
+    }
+    set synth_run [lindex $synth_run 0]
+    set progress [get_property PROGRESS $synth_run]
+    set status [get_property STATUS $synth_run]
+    if {$progress ne "100%" || ![string match "synth_design Complete!*" $status]} {
+        error "synth_1 is incomplete: progress=$progress status='$status'"
+    }
+
+    open_run $synth_run
+    report_utilization -hierarchical \
+        -file [file join $report_dir utilization_hierarchical.rpt]
+    report_timing_summary -delay_type min_max -max_paths 100 \
+        -report_unconstrained -check_timing_verbose \
+        -file [file join $report_dir timing_summary_synth.rpt]
+    report_clock_interaction \
+        -file [file join $report_dir clock_interaction_synth.rpt]
+    report_clock_utilization \
+        -file [file join $report_dir clock_utilization_synth.rpt]
+    report_cdc -details \
+        -file [file join $report_dir cdc_synth.rpt]
+    report_drc -file [file join $report_dir drc_synth.rpt]
+    report_methodology -file [file join $report_dir methodology_synth.rpt]
+    report_bus_skew -file [file join $report_dir bus_skew_synth.rpt]
+    write_checkpoint -force [file join $report_dir top_synth.dcp]
+
+    puts "CODEX_SYNTH_FINALIZE_OK NUM_SMC=8"
+    close_project
+}
+
+if {[catch {finalize_synth_8smc} result options]} {
+    puts stderr "CODEX_SYNTH_FINALIZE_FAILED NUM_SMC=8 ERROR=$result"
+    if {[dict exists $options -errorinfo]} {
+        puts stderr [dict get $options -errorinfo]
+    }
+    catch {close_project}
+    exit 1
+}
+
+exit 0

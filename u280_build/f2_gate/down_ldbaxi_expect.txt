@@ -1,0 +1,174 @@
+# down_ldbaxi: 173 beats, 154b
+[  0] clear_bank gr_base=0x0040000000 intlv=0x8000
+[  1] A         gr_base=0x0000000000 intlv=0x8000
+[  2] B         gr_base=0x0010000000 intlv=0x8000
+[  3] zp        gr_base=0x0030000000 intlv=0x8000
+[  4] scale     gr_base=0x0020000000 intlv=0x8000
+[  5] A         gr_base=0x0000000040 intlv=0x8000
+[  6] B         gr_base=0x0010000200 intlv=0x8000
+[  7] zp        gr_base=0x0030000100 intlv=0x8000
+[  8] scale     gr_base=0x0020000100 intlv=0x8000
+[  9] A         gr_base=0x0000000080 intlv=0x8000
+[ 10] B         gr_base=0x0010000400 intlv=0x8000
+[ 11] zp        gr_base=0x0030000200 intlv=0x8000
+[ 12] scale     gr_base=0x0020000200 intlv=0x8000
+[ 13] A         gr_base=0x00000000C0 intlv=0x8000
+[ 14] B         gr_base=0x0010000600 intlv=0x8000
+[ 15] zp        gr_base=0x0030000300 intlv=0x8000
+[ 16] scale     gr_base=0x0020000300 intlv=0x8000
+[ 17] A         gr_base=0x0000000100 intlv=0x8000
+[ 18] B         gr_base=0x0010000800 intlv=0x8000
+[ 19] zp        gr_base=0x0030000400 intlv=0x8000
+[ 20] scale     gr_base=0x0020000400 intlv=0x8000
+[ 21] A         gr_base=0x0000000140 intlv=0x8000
+[ 22] B         gr_base=0x0010000A00 intlv=0x8000
+[ 23] zp        gr_base=0x0030000500 intlv=0x8000
+[ 24] scale     gr_base=0x0020000500 intlv=0x8000
+[ 25] A         gr_base=0x0000000180 intlv=0x8000
+[ 26] B         gr_base=0x0010000C00 intlv=0x8000
+[ 27] zp        gr_base=0x0030000600 intlv=0x8000
+[ 28] scale     gr_base=0x0020000600 intlv=0x8000
+[ 29] A         gr_base=0x00000001C0 intlv=0x8000
+[ 30] B         gr_base=0x0010000E00 intlv=0x8000
+[ 31] zp        gr_base=0x0030000700 intlv=0x8000
+[ 32] scale     gr_base=0x0020000700 intlv=0x8000
+[ 33] A         gr_base=0x0000000200 intlv=0x8000
+[ 34] B         gr_base=0x0010001000 intlv=0x8000
+[ 35] zp        gr_base=0x0030000800 intlv=0x8000
+[ 36] scale     gr_base=0x0020000800 intlv=0x8000
+[ 37] A         gr_base=0x0000000240 intlv=0x8000
+[ 38] B         gr_base=0x0010001200 intlv=0x8000
+[ 39] zp        gr_base=0x0030000900 intlv=0x8000
+[ 40] scale     gr_base=0x0020000900 intlv=0x8000
+[ 41] A         gr_base=0x0000000280 intlv=0x8000
+[ 42] B         gr_base=0x0010001400 intlv=0x8000
+[ 43] zp        gr_base=0x0030000A00 intlv=0x8000
+[ 44] scale     gr_base=0x0020000A00 intlv=0x8000
+[ 45] A         gr_base=0x00000002C0 intlv=0x8000
+[ 46] B         gr_base=0x0010001600 intlv=0x8000
+[ 47] zp        gr_base=0x0030000B00 intlv=0x8000
+[ 48] scale     gr_base=0x0020000B00 intlv=0x8000
+[ 49] A         gr_base=0x0000000300 intlv=0x8000
+[ 50] B         gr_base=0x0010001800 intlv=0x8000
+[ 51] zp        gr_base=0x0030000C00 intlv=0x8000
+[ 52] scale     gr_base=0x0020000C00 intlv=0x8000
+[ 53] A         gr_base=0x0000000340 intlv=0x8000
+[ 54] B         gr_base=0x0010001A00 intlv=0x8000
+[ 55] zp        gr_base=0x0030000D00 intlv=0x8000
+[ 56] scale     gr_base=0x0020000D00 intlv=0x8000
+[ 57] A         gr_base=0x0000000380 intlv=0x8000
+[ 58] B         gr_base=0x0010001C00 intlv=0x8000
+[ 59] zp        gr_base=0x0030000E00 intlv=0x8000
+[ 60] scale     gr_base=0x0020000E00 intlv=0x8000
+[ 61] A         gr_base=0x00000003C0 intlv=0x8000
+[ 62] B         gr_base=0x0010001E00 intlv=0x8000
+[ 63] zp        gr_base=0x0030000F00 intlv=0x8000
+[ 64] scale     gr_base=0x0020000F00 intlv=0x8000
+[ 65] A         gr_base=0x0000000400 intlv=0x8000
+[ 66] B         gr_base=0x0010002000 intlv=0x8000
+[ 67] zp        gr_base=0x0030001000 intlv=0x8000
+[ 68] scale     gr_base=0x0020001000 intlv=0x8000
+[ 69] A         gr_base=0x0000000440 intlv=0x8000
+[ 70] B         gr_base=0x0010002200 intlv=0x8000
+[ 71] zp        gr_base=0x0030001100 intlv=0x8000
+[ 72] scale     gr_base=0x0020001100 intlv=0x8000
+[ 73] A         gr_base=0x0000000480 intlv=0x8000
+[ 74] B         gr_base=0x0010002400 intlv=0x8000
+[ 75] zp        gr_base=0x0030001200 intlv=0x8000
+[ 76] scale     gr_base=0x0020001200 intlv=0x8000
+[ 77] A         gr_base=0x00000004C0 intlv=0x8000
+[ 78] B         gr_base=0x0010002600 intlv=0x8000
+[ 79] zp        gr_base=0x0030001300 intlv=0x8000
+[ 80] scale     gr_base=0x0020001300 intlv=0x8000
+[ 81] A         gr_base=0x0000000500 intlv=0x8000
+[ 82] B         gr_base=0x0010002800 intlv=0x8000
+[ 83] zp        gr_base=0x0030001400 intlv=0x8000
+[ 84] scale     gr_base=0x0020001400 intlv=0x8000
+[ 85] A         gr_base=0x0000000540 intlv=0x8000
+[ 86] B         gr_base=0x0010002A00 intlv=0x8000
+[ 87] zp        gr_base=0x0030001500 intlv=0x8000
+[ 88] scale     gr_base=0x0020001500 intlv=0x8000
+[ 89] A         gr_base=0x0000000580 intlv=0x8000
+[ 90] B         gr_base=0x0010002C00 intlv=0x8000
+[ 91] zp        gr_base=0x0030001600 intlv=0x8000
+[ 92] scale     gr_base=0x0020001600 intlv=0x8000
+[ 93] A         gr_base=0x00000005C0 intlv=0x8000
+[ 94] B         gr_base=0x0010002E00 intlv=0x8000
+[ 95] zp        gr_base=0x0030001700 intlv=0x8000
+[ 96] scale     gr_base=0x0020001700 intlv=0x8000
+[ 97] A         gr_base=0x0000000600 intlv=0x8000
+[ 98] B         gr_base=0x0010003000 intlv=0x8000
+[ 99] zp        gr_base=0x0030001800 intlv=0x8000
+[100] scale     gr_base=0x0020001800 intlv=0x8000
+[101] A         gr_base=0x0000000640 intlv=0x8000
+[102] B         gr_base=0x0010003200 intlv=0x8000
+[103] zp        gr_base=0x0030001900 intlv=0x8000
+[104] scale     gr_base=0x0020001900 intlv=0x8000
+[105] A         gr_base=0x0000000680 intlv=0x8000
+[106] B         gr_base=0x0010003400 intlv=0x8000
+[107] zp        gr_base=0x0030001A00 intlv=0x8000
+[108] scale     gr_base=0x0020001A00 intlv=0x8000
+[109] A         gr_base=0x00000006C0 intlv=0x8000
+[110] B         gr_base=0x0010003600 intlv=0x8000
+[111] zp        gr_base=0x0030001B00 intlv=0x8000
+[112] scale     gr_base=0x0020001B00 intlv=0x8000
+[113] A         gr_base=0x0000000700 intlv=0x8000
+[114] B         gr_base=0x0010003800 intlv=0x8000
+[115] zp        gr_base=0x0030001C00 intlv=0x8000
+[116] scale     gr_base=0x0020001C00 intlv=0x8000
+[117] A         gr_base=0x0000000740 intlv=0x8000
+[118] B         gr_base=0x0010003A00 intlv=0x8000
+[119] zp        gr_base=0x0030001D00 intlv=0x8000
+[120] scale     gr_base=0x0020001D00 intlv=0x8000
+[121] A         gr_base=0x0000000780 intlv=0x8000
+[122] B         gr_base=0x0010003C00 intlv=0x8000
+[123] zp        gr_base=0x0030001E00 intlv=0x8000
+[124] scale     gr_base=0x0020001E00 intlv=0x8000
+[125] A         gr_base=0x00000007C0 intlv=0x8000
+[126] B         gr_base=0x0010003E00 intlv=0x8000
+[127] zp        gr_base=0x0030001F00 intlv=0x8000
+[128] scale     gr_base=0x0020001F00 intlv=0x8000
+[129] A         gr_base=0x0000000800 intlv=0x8000
+[130] B         gr_base=0x0010004000 intlv=0x8000
+[131] zp        gr_base=0x0030002000 intlv=0x8000
+[132] scale     gr_base=0x0020002000 intlv=0x8000
+[133] A         gr_base=0x0000000840 intlv=0x8000
+[134] B         gr_base=0x0010004200 intlv=0x8000
+[135] zp        gr_base=0x0030002100 intlv=0x8000
+[136] scale     gr_base=0x0020002100 intlv=0x8000
+[137] A         gr_base=0x0000000880 intlv=0x8000
+[138] B         gr_base=0x0010004400 intlv=0x8000
+[139] zp        gr_base=0x0030002200 intlv=0x8000
+[140] scale     gr_base=0x0020002200 intlv=0x8000
+[141] A         gr_base=0x00000008C0 intlv=0x8000
+[142] B         gr_base=0x0010004600 intlv=0x8000
+[143] zp        gr_base=0x0030002300 intlv=0x8000
+[144] scale     gr_base=0x0020002300 intlv=0x8000
+[145] A         gr_base=0x0000000900 intlv=0x8000
+[146] B         gr_base=0x0010004800 intlv=0x8000
+[147] zp        gr_base=0x0030002400 intlv=0x8000
+[148] scale     gr_base=0x0020002400 intlv=0x8000
+[149] A         gr_base=0x0000000940 intlv=0x8000
+[150] B         gr_base=0x0010004A00 intlv=0x8000
+[151] zp        gr_base=0x0030002500 intlv=0x8000
+[152] scale     gr_base=0x0020002500 intlv=0x8000
+[153] A         gr_base=0x0000000980 intlv=0x8000
+[154] B         gr_base=0x0010004C00 intlv=0x8000
+[155] zp        gr_base=0x0030002600 intlv=0x8000
+[156] scale     gr_base=0x0020002600 intlv=0x8000
+[157] A         gr_base=0x00000009C0 intlv=0x8000
+[158] B         gr_base=0x0010004E00 intlv=0x8000
+[159] zp        gr_base=0x0030002700 intlv=0x8000
+[160] scale     gr_base=0x0020002700 intlv=0x8000
+[161] A         gr_base=0x0000000A00 intlv=0x8000
+[162] B         gr_base=0x0010005000 intlv=0x8000
+[163] zp        gr_base=0x0030002800 intlv=0x8000
+[164] scale     gr_base=0x0020002800 intlv=0x8000
+[165] A         gr_base=0x0000000A40 intlv=0x8000
+[166] B         gr_base=0x0010005200 intlv=0x8000
+[167] zp        gr_base=0x0030002900 intlv=0x8000
+[168] scale     gr_base=0x0020002900 intlv=0x8000
+[169] A         gr_base=0x0000000A80 intlv=0x8000
+[170] B         gr_base=0x0010005400 intlv=0x8000
+[171] zp        gr_base=0x0030002A00 intlv=0x8000
+[172] scale     gr_base=0x0020002A00 intlv=0x8000

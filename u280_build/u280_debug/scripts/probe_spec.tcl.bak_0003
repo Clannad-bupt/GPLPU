@@ -1,0 +1,204 @@
+# probe_spec.tcl — U280 稀疏 RtoVR + VIN/VOUT 探针清单 v3
+#
+# ==== 取点说明 ====
+# 1. AXI 通道取在 HBM 路径入口 hbm_axi_path 的 s_axi_* 引脚。
+#    - 该 cell 边界完整保留 RTL 端口名（综合重写下名字未存活的是 BMC us3_* 网），
+#      AR/R/AW/W/B 五个通道 25 路信号 + ARID/AWID/BID 全部可接。
+#    - u_hbm_axi_path_N ↔ BMC ds(N+2) ↔ HBM 通道 N。N 默认 0；观测其他 SMC 时
+#      把 ::AXI_CELL 换成 u_hbm_axi_path_<N>（SMC i ↔ ds(i+2) ↔ path i）。
+#    - 地址为 HBM 截位后的 32-bit（top.v 做 40b→32b 适配），不是 LDB 出口的 40-bit。
+# 2. SMI 侧（u_smi_top 作用域，name 存活）：
+#    - err_ldb / err_ldbaxi / err_stbaxi / ir_err 直接按 net 取。
+#    - err_stb（IQ24 的 err）名字未存活 —— 判读方法：ir_err 拉高而三个具名 err
+#      均为低，则肇事者是 err_stb 或 err_ds（排除法）。
+#    - rdi_start 取 u_ctrl_regs/rdi_start 引脚的 net（即 RTL 的 csr_rdi_start）。
+#    - smi_iq_done 取 u_ctrl_regs/smi_iq_done_r_reg_0 引脚的 net（打平后寄存器名）。
+# 3. 综合折叠掉、用替代观测的信号：
+#    - batch_done  → 由 smi_iq_done + g_done24..27/92 观察等效（batch 完成即锁存 smi_iq_done）
+#    - iq_outstanding_24..27 → 被折入 u_lsu_complete_* 的状态机；改探
+#      g_lsu24..27_state（1 = 正在等待 outstanding 排空，即 outstanding>0）。
+# 4. rdi_done_bus 位索引 = IQ 编号。IQ68-70 在本版本中已实例化，
+#    因此使用显式 MARK_DEBUG 网 dbg_smi_rdi_done_68_70，不再依赖旧 DCP
+#    中被裁剪、重新编号的 ctrl_regs 端口。
+
+set ::AXI_CELL u_hbm_axi_path_0
+set ::SMI_CELL u_aiacc_top_f/u_smi_top
+set ::CR_CELL  u_aiacc_top_f/u_smi_top/u_ctrl_regs
+
+set ::probe_spec [list \
+    [dict create name g_err_ldb      mode nets net $::SMI_CELL/err_ldb                 expect 1] \
+    [dict create name g_err_ldbaxi   mode nets net $::SMI_CELL/err_ldbaxi              expect 1] \
+    [dict create name g_err_stbaxi   mode nets net $::SMI_CELL/err_stbaxi              expect 1] \
+    [dict create name g_ir_err       mode nets net $::SMI_CELL/ir_err                  expect 1] \
+    [dict create name g_rdi_start    mode pins cell $::CR_CELL  pin rdi_start          expect 1] \
+    [dict create name g_smi_iq_done  mode pins cell $::CR_CELL  pin smi_iq_done_r_reg_0 expect 1] \
+    [dict create name g_done24       mode nets net $::SMI_CELL/rdi_done_bus\[24\] expect 1] \
+    [dict create name g_done25       mode nets net $::SMI_CELL/rdi_done_bus\[25\] expect 1] \
+    [dict create name g_done26       mode nets net $::SMI_CELL/rdi_done_bus\[26\] expect 1] \
+    [dict create name g_done27       mode nets net $::SMI_CELL/rdi_done_bus\[27\] expect 1] \
+    [dict create name g_done92       mode nets net $::SMI_CELL/rdi_done_bus\[92\] expect 1] \
+    [dict create name g_smi_iq_en_68_70       mode nets net $::SMI_CELL/*dbg_smi_iq_en_68_70\[\*\]       expect 3] \
+    [dict create name g_smi_iq_wri_vld_68_70  mode nets net $::SMI_CELL/*dbg_smi_iq_wri_vld_68_70\[\*\]  expect 3] \
+    [dict create name g_smi_iq_inst_vld_68_70 mode nets net $::SMI_CELL/*dbg_smi_iq_inst_vld_68_70\[\*\] expect 3] \
+    [dict create name g_smi_rdi_done_68_70     mode nets net $::SMI_CELL/*dbg_smi_rdi_done_68_70\[\*\]     expect 3] \
+    [dict create name g_smi_cru_vin0           mode nets net $::SMI_CELL/*dbg_smi_cru_vin0\[\*\]           expect 6] \
+    [dict create name g_smi_cru_vin1           mode nets net $::SMI_CELL/*dbg_smi_cru_vin1\[\*\]           expect 6] \
+    [dict create name g_smi_cru_vout0          mode nets net $::SMI_CELL/*dbg_smi_cru_vout0\[\*\]          expect 6] \
+    [dict create name g_lsu24_state  mode pins cell $::SMI_CELL/u_lsu_complete_24 pin state_reg_0 expect 1] \
+    [dict create name g_lsu25_state  mode pins cell $::SMI_CELL/u_lsu_complete_25 pin state_reg_0 expect 1] \
+    [dict create name g_lsu27_state  mode pins cell $::SMI_CELL/u_lsu_complete_27 pin state_reg_0 expect 1] \
+    [dict create name g_lsu26_state  mode pins cell $::SMI_CELL/u_lsu_complete_26 pin state_reg_0 expect 1] \
+    \
+    [dict create name l_arvalid      mode pins cell $::AXI_CELL pin s_axi_arvalid      expect 1] \
+    [dict create name l_arready      mode pins cell $::AXI_CELL pin s_axi_arready      expect 1] \
+    [dict create name l_araddr       mode pins cell $::AXI_CELL pin s_axi_araddr\[\*\] expect 32] \
+    [dict create name l_arlen        mode pins cell $::AXI_CELL pin s_axi_arlen\[\*\]  expect 8] \
+    [dict create name l_arsize       mode pins cell $::AXI_CELL pin s_axi_arsize\[\*\] expect 3] \
+    [dict create name l_arburst      mode pins cell $::AXI_CELL pin s_axi_arburst\[\*\] expect 2] \
+    [dict create name l_arid         mode pins cell $::AXI_CELL pin s_axi_arid\[\*\]   expect 4] \
+    [dict create name l_rvalid       mode pins cell $::AXI_CELL pin s_axi_rvalid       expect 1] \
+    [dict create name l_rready       mode pins cell $::AXI_CELL pin s_axi_rready       expect 1] \
+    [dict create name l_rdata        mode pins cell $::AXI_CELL pin s_axi_rdata\[\*\]  expect 128] \
+    [dict create name l_rresp        mode pins cell $::AXI_CELL pin s_axi_rresp\[\*\]  expect 2] \
+    [dict create name l_rlast        mode pins cell $::AXI_CELL pin s_axi_rlast        expect 1] \
+    \
+    [dict create name s_awvalid      mode pins cell $::AXI_CELL pin s_axi_awvalid      expect 1] \
+    [dict create name s_awready      mode pins cell $::AXI_CELL pin s_axi_awready      expect 1] \
+    [dict create name s_awaddr       mode pins cell $::AXI_CELL pin s_axi_awaddr\[\*\] expect 32] \
+    [dict create name s_awlen        mode pins cell $::AXI_CELL pin s_axi_awlen\[\*\]  expect 8] \
+    [dict create name s_awsize       mode pins cell $::AXI_CELL pin s_axi_awsize\[\*\] expect 3] \
+    [dict create name s_awburst      mode pins cell $::AXI_CELL pin s_axi_awburst\[\*\] expect 2] \
+    [dict create name s_awid         mode pins cell $::AXI_CELL pin s_axi_awid\[\*\]   expect 4] \
+    [dict create name s_wvalid       mode pins cell $::AXI_CELL pin s_axi_wvalid       expect 1] \
+    [dict create name s_wready       mode pins cell $::AXI_CELL pin s_axi_wready       expect 1] \
+    [dict create name s_wdata        mode pins cell $::AXI_CELL pin s_axi_wdata\[\*\]  expect 128] \
+    [dict create name s_wstrb        mode pins cell $::AXI_CELL pin s_axi_wstrb\[\*\]  expect 16] \
+    [dict create name s_wlast        mode pins cell $::AXI_CELL pin s_axi_wlast        expect 1] \
+    [dict create name s_bvalid       mode pins cell $::AXI_CELL pin s_axi_bvalid       expect 1] \
+    [dict create name s_bready       mode pins cell $::AXI_CELL pin s_axi_bready       expect 1] \
+    [dict create name s_bresp        mode pins cell $::AXI_CELL pin s_axi_bresp\[\*\]  expect 2] \
+    [dict create name s_bid          mode pins cell $::AXI_CELL pin s_axi_bid\[\*\]    expect 12] \
+]
+
+# =====================================================================
+# SMC0 数据通路探针（2026-08-24 追加；点位经 diag13/14/15 在量产 synth_1 DCP 验证）
+#
+# 关键事实：
+#  - SMC0 的 SMC_ID=0，所有 *_eff = raw && (smc_id_en >= 0) 被综合常数折叠成 raw，
+#    w_ur_*_eff / inst_valid_eff 的独立 net 不存在；下列等价取点逐条对应用户点名信号：
+#    w_ur_re_0_eff=i_cru_ur[132]  w_ur_rbank_0=i_cru_ur[135:133]  w_ur_raddr_0=[143:136]
+#    w_ur_re_1_eff=[149]          w_ur_rbank_1=[152:150]          w_ur_raddr_1=[160:153]
+#    w_ur_we_0_eff=[0]            w_ur_wbank_0=[3:1]   w_ur_waddr_0=[11:4]  w_ur_wbe_0=[27:12]
+#    （user_register.v: 端口位段定义；u_smc 边界 net cru_ur[N] 存活）
+#  - u_rtovr / u_fpmul / u_user_register 三壳边界均被综合打散（pin 名不再存活），
+#    但 u_smc 边界与 FP IP(floating_point_Mul_FP32_L4_FPMUL) 边界完整保留。
+#  - cru_rtovr 输入 net 改名 → 取 aiacc_top_f 作用域 net cru_rtovr[N]
+#    （diag16 验证：u_smc 侧 pin/net 均不存活，u_smi_top/o_cru_rtovr pin 也不存活，
+#     但 aiacc_top_f 顶层 net cru_rtovr[N] 完整保留）。
+#    k3=[27:21]=dvr_fpmul_s0 选路字, k4=[34:28]=dvr_fpmul_s1, k35=[251:245]=uvr_wdata_0
+#  - dvr_fpmul_s0_w/dvr_fpmul_s1_w 的 RTL net 名未存活 → 取 FP IP 的 s_axis_a/b_tdata。
+#    注意语义：IP 输入是 inst_valid_eff 门控后的数据（inst_valid_eff=0 时为 0）；
+#    验证 RtoVR 选路本来就看 inst_valid_eff=1 的窗口，窗口内 gated == 原始 dvr_*。
+#  - inst_valid_eff == lane0 IP 的 s_axis_a_tvalid；v_out == lane0 IP 的
+#    m_axis_result_tvalid（USE_XILINX_FPMUL 构建下 v_out=v_lane_32[0]）。
+#  - cru_fpmul[7:0] 输入值 == u_fpmul/cru_fpmul_o_reg[i] 的 D pin net（当拍输入;
+#    Q 是延迟 1 拍的 cru_fpmul_o，会与时序错位，故取 D）。
+#  - w_bank_ena[7:0] 综合后是 8 根散线 w_bank_ena_0..7（不是总线名）。
+# =====================================================================
+
+set ::SMC0_CELL u_aiacc_top_f/u_smc
+set ::SMC0_UR   $::SMC0_CELL/u_user_register
+set ::SMC0_FM   $::SMC0_CELL/u_fpmul
+set ::SMC0_FP_LANES [list \
+    $::SMC0_FM/fpmul_lanes\[0\].u_fp32_mul_ip \
+    $::SMC0_FM/fpmul_lanes\[1\].u_fp32_mul_ip \
+    $::SMC0_FM/fpmul_lanes\[2\].u_fp32_mul_ip \
+    $::SMC0_FM/fpmul_lanes\[3\].u_fp32_mul_ip \
+]
+set ::SMC0_CRUFM_REGS [list \
+    $::SMC0_FM/cru_fpmul_o_reg\[0\] $::SMC0_FM/cru_fpmul_o_reg\[1\] \
+    $::SMC0_FM/cru_fpmul_o_reg\[2\] $::SMC0_FM/cru_fpmul_o_reg\[3\] \
+    $::SMC0_FM/cru_fpmul_o_reg\[4\] $::SMC0_FM/cru_fpmul_o_reg\[5\] \
+    $::SMC0_FM/cru_fpmul_o_reg\[6\] $::SMC0_FM/cru_fpmul_o_reg\[7\] \
+]
+
+# 连续位段 net 模式列表生成: pbs_bits base from to -> {base\[from\] ... base\[to\]}
+proc pbs_bits {base from to} {
+    set out {}
+    for {set i $from} {$i <= $to} {incr i} { lappend out "${base}\[${i}\]" }
+    return $out
+}
+
+# w_bank_ena_0..7 是 8 根不带方括号的散线，单独展开
+set ::SMC0_BANK_ENA_NETS [list \
+    $::SMC0_UR/w_bank_ena_0 $::SMC0_UR/w_bank_ena_1 \
+    $::SMC0_UR/w_bank_ena_2 $::SMC0_UR/w_bank_ena_3 \
+    $::SMC0_UR/w_bank_ena_4 $::SMC0_UR/w_bank_ena_5 \
+    $::SMC0_UR/w_bank_ena_6 $::SMC0_UR/w_bank_ena_7 \
+]
+
+set ::probe_spec_smc0 [list \
+    [dict create name g_ur_re0_eff  mode nets net $::SMC0_CELL/cru_ur\[132\]              expect 1] \
+    [dict create name g_ur_rbank0   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 133 135]  expect 3] \
+    [dict create name g_ur_raddr0   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 136 143]  expect 8] \
+    [dict create name g_ur_re1_eff  mode nets net $::SMC0_CELL/cru_ur\[149\]              expect 1] \
+    [dict create name g_ur_rbank1   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 150 152]  expect 3] \
+    [dict create name g_ur_raddr1   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 153 160]  expect 8] \
+    [dict create name g_ur_rdata0   mode nets net $::SMC0_CELL/ur_rdata_0_w\[\*\]         expect 128] \
+    [dict create name g_ur_rdata1   mode nets net $::SMC0_CELL/ur_rdata_1_w\[\*\]         expect 128] \
+    \
+    [dict create name g_rtovr_rst_n     mode nets net $::SMC0_CELL/*dbg_rtovr_rst_n              expect 1] \
+    [dict create name g_rtovr_input3    mode nets net $::SMC0_CELL/*dbg_rtovr_input3\[\*\]     expect 128] \
+    [dict create name g_rtovr_input11   mode nets net $::SMC0_CELL/*dbg_rtovr_input11\[\*\]    expect 128] \
+    [dict create name g_rtovr_input12   mode nets net $::SMC0_CELL/*dbg_rtovr_input12\[\*\]    expect 128] \
+    [dict create name g_rtovr_input13   mode nets net $::SMC0_CELL/*dbg_rtovr_input13\[\*\]    expect 128] \
+    [dict create name g_rtovr_input30   mode nets net $::SMC0_CELL/*dbg_rtovr_input30\[\*\]    expect 128] \
+    [dict create name g_rtovr_input31   mode nets net $::SMC0_CELL/*dbg_rtovr_input31\[\*\]    expect 128] \
+    [dict create name g_rtovr_vld3      mode nets net $::SMC0_CELL/*dbg_rtovr_vld3               expect 1] \
+    [dict create name g_rtovr_sel3      mode nets net $::SMC0_CELL/*dbg_rtovr_sel3\[\*\]       expect 6] \
+    [dict create name g_rtovr_vld4      mode nets net $::SMC0_CELL/*dbg_rtovr_vld4               expect 1] \
+    [dict create name g_rtovr_sel4      mode nets net $::SMC0_CELL/*dbg_rtovr_sel4\[\*\]       expect 6] \
+    [dict create name g_rtovr_vld14     mode nets net $::SMC0_CELL/*dbg_rtovr_vld14              expect 1] \
+    [dict create name g_rtovr_sel14     mode nets net $::SMC0_CELL/*dbg_rtovr_sel14\[\*\]      expect 6] \
+    [dict create name g_rtovr_vld15     mode nets net $::SMC0_CELL/*dbg_rtovr_vld15              expect 1] \
+    [dict create name g_rtovr_sel15     mode nets net $::SMC0_CELL/*dbg_rtovr_sel15\[\*\]      expect 6] \
+    [dict create name g_rtovr_vld16     mode nets net $::SMC0_CELL/*dbg_rtovr_vld16              expect 1] \
+    [dict create name g_rtovr_sel16     mode nets net $::SMC0_CELL/*dbg_rtovr_sel16\[\*\]      expect 6] \
+    [dict create name g_rtovr_vld35     mode nets net $::SMC0_CELL/*dbg_rtovr_vld35              expect 1] \
+    [dict create name g_rtovr_sel35     mode nets net $::SMC0_CELL/*dbg_rtovr_sel35\[\*\]      expect 6] \
+    [dict create name g_rtovr_mux3      mode nets net $::SMC0_CELL/*dbg_rtovr_mux3\[\*\]       expect 128] \
+    [dict create name g_rtovr_mux4      mode nets net $::SMC0_CELL/*dbg_rtovr_mux4\[\*\]       expect 128] \
+    [dict create name g_rtovr_mux14     mode nets net $::SMC0_CELL/*dbg_rtovr_mux14\[\*\]      expect 128] \
+    [dict create name g_rtovr_mux15     mode nets net $::SMC0_CELL/*dbg_rtovr_mux15\[\*\]      expect 128] \
+    [dict create name g_rtovr_mux16     mode nets net $::SMC0_CELL/*dbg_rtovr_mux16\[\*\]      expect 128] \
+    [dict create name g_rtovr_mux35     mode nets net $::SMC0_CELL/*dbg_rtovr_mux35\[\*\]      expect 128] \
+    [dict create name g_rtovr_outreg3   mode nets net $::SMC0_CELL/*dbg_rtovr_outreg3\[\*\]    expect 128] \
+    [dict create name g_rtovr_outreg4   mode nets net $::SMC0_CELL/*dbg_rtovr_outreg4\[\*\]    expect 128] \
+    [dict create name g_rtovr_outreg14  mode nets net $::SMC0_CELL/*dbg_rtovr_outreg14\[\*\]   expect 128] \
+    [dict create name g_rtovr_outreg15  mode nets net $::SMC0_CELL/*dbg_rtovr_outreg15\[\*\]   expect 128] \
+    [dict create name g_rtovr_outreg16  mode nets net $::SMC0_CELL/*dbg_rtovr_outreg16\[\*\]   expect 128] \
+    [dict create name g_rtovr_outreg35  mode nets net $::SMC0_CELL/*dbg_rtovr_outreg35\[\*\]   expect 128] \
+    \
+    [dict create name g_rtovr_k3       mode nets net [pbs_bits u_aiacc_top_f/cru_rtovr 21 27]  expect 7] \
+    [dict create name g_rtovr_k4       mode nets net [pbs_bits u_aiacc_top_f/cru_rtovr 28 34]  expect 7] \
+    [dict create name g_dvr_fpmul_s0   mode pins cell $::SMC0_FP_LANES pin s_axis_a_tdata\[\*\]    expect 128] \
+    [dict create name g_dvr_fpmul_s1   mode pins cell $::SMC0_FP_LANES pin s_axis_b_tdata\[\*\]    expect 128] \
+    [dict create name g_cru_fpmul      mode pins cell $::SMC0_CRUFM_REGS pin D                      expect 8] \
+    [dict create name g_inst_valid_eff mode pins cell $::SMC0_FM/fpmul_lanes\[0\].u_fp32_mul_ip pin s_axis_a_tvalid     expect 1] \
+    [dict create name g_v_out          mode pins cell $::SMC0_FM/fpmul_lanes\[0\].u_fp32_mul_ip pin m_axis_result_tvalid expect 1] \
+    [dict create name g_dr_fpmul_d     mode nets net $::SMC0_CELL/dr_fpmul_d_w\[\*\]                expect 128] \
+    \
+    [dict create name g_rtovr_k35   mode nets net [pbs_bits u_aiacc_top_f/cru_rtovr 245 251]   expect 7] \
+    [dict create name g_uvr_wdata0  mode nets net $::SMC0_CELL/uvr_wdata_0_w\[\*\]                 expect 128] \
+    \
+    [dict create name g_ur_we0_eff  mode nets net $::SMC0_CELL/cru_ur\[0\]                expect 1] \
+    [dict create name g_ur_wbank0   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 1 3]      expect 3] \
+    [dict create name g_ur_waddr0   mode nets net [pbs_bits $::SMC0_CELL/cru_ur 4 11]     expect 8] \
+    [dict create name g_ur_wbe0     mode nets net [pbs_bits $::SMC0_CELL/cru_ur 12 27]    expect 16] \
+    [dict create name g_ur_bank_ena mode nets net $::SMC0_BANK_ENA_NETS                   expect 8] \
+]
+
+# 合并：基础/SMI 50 条 + SMC0/内部 RtoVR 数据通路 54 条
+set ::probe_spec [concat $::probe_spec $::probe_spec_smc0]
+
+# 总计 104 条、3649 bit；内部 RtoVR 为 31 条/2347 bit。
